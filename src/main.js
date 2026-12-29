@@ -21,10 +21,8 @@ try {
         rpc: createRpc({ url: rpcUrl || DEFAULT_RPC_URL }),
         loadCursor: async () => (await store.getValue(cursorKey))?.lastBlock ?? null,
         saveCursor: (lastBlock) => store.setValue(cursorKey, { lastBlock }),
-        saveQuestions: async (questions) => {
-            await Actor.pushData(questions);
-            await shared?.pushData(questions);
-        },
+        // Writes are paid per item, so use one dataset, not both.
+        saveQuestions: (questions) => (shared ? shared.pushData(questions) : Actor.pushData(questions)),
         lookbackMinutes: firstRunLookbackMinutes,
         blocksPerRequest,
         log,

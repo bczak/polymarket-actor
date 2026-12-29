@@ -14,7 +14,7 @@
     "datasetName": {
       "title": "Shared dataset name",
       "type": "string",
-      "description": "Optional. Also append questions to this named dataset, so that all runs end up in one place.",
+      "description": "Optional. Save questions to this named dataset instead of the run's own dataset, so that all runs end up in one place.",
       "editor": "textfield",
       "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
     },

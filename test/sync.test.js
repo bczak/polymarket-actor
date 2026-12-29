@@ -8,7 +8,7 @@ import { syncQuestions } from '../src/sync.js';
 const sample = JSON.parse(readFileSync(new URL('./fixtures/logs.json', import.meta.url))).find((l) => l.topics[0].startsWith('0x839c'));
 
 function setup({ finalized = 10_020, cursor = null, maxRange = Infinity, at = [], chainId = 137 } = {}) {
-    const state = { cursor, saved: [], ranges: [], failSave: false };
+    const state = { cursor, saved: [], ranges: [], saves: 0, cursorSaves: 0, failOnSave: null };
     const options = {
         log: {},
         rpc: {
@@ -21,8 +21,8 @@ function setup({ finalized = 10_020, cursor = null, maxRange = Infinity, at = []
             },
         },
         loadCursor: async () => state.cursor,
-        saveCursor: async (b) => { state.cursor = b; },
-        saveQuestions: async (q) => { if (state.failSave) throw new Error('storage down'); state.saved.push(...q.map((x) => x.blockNumber)); },
+        saveCursor: async (b) => { state.cursorSaves++; state.cursor = b; },
+        saveQuestions: async (q) => { if (++state.saves === state.failOnSave) throw new Error('storage down'); state.saved.push(...q.map((x) => x.blockNumber)); },
     };
     return { state, run: (extra) => syncQuestions({ ...options, ...extra }) };
 }
@@ -50,13 +50,20 @@ test('lookback 0 starts from now and the next run misses nothing', async () => {
 });
 
 test('a failed save does not move the cursor, and the retry gets the question', async () => {
-    const { state, run } = setup({ cursor: 9700, at: [9850] });
-    state.failSave = true;
+    const { state, run } = setup({ cursor: 8000, at: [8500, 9500] });
+    state.failOnSave = 2;
     await assert.rejects(run(), /storage down/);
-    assert.equal(state.cursor, 9800);
-    state.failSave = false;
-    await run();
-    assert.deepEqual(state.saved, [9850]);
+    assert.deepEqual([state.cursor, state.saved], [9000, [8500]]);
+    assert.equal((await run()).questions, 1);
+    assert.deepEqual([state.cursor, state.saved], [10_000, [8500, 9500]]);
+});
+
+test('a 15-minute run writes to each storage once', async () => {
+    const { state, run } = setup({ cursor: 9400, at: [9401, 9650, 9999] });
+    assert.equal((await run()).questions, 3);
+    assert.equal(state.ranges.length, 6);
+    assert.deepEqual([state.saves, state.cursorSaves], [1, 1]);
+    assert.deepEqual(state.saved, [9401, 9650, 9999]);
 });
 
 test('a smaller block limit on the node shrinks the range without gaps', async () => {

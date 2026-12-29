@@ -9,7 +9,7 @@ An [Apify Actor](https://docs.apify.com/actors) that collects **new Polymarket q
 
 ## Contents
 
-[How it works](#how-it-works) · [Quick start](#quick-start) · [Deploy](#deploy) · [Input](#input) · [Output](#output) · [Use the data](#use-the-data) · [Limits](#limits) · [Troubleshooting](#troubleshooting) · [Development](#development)
+[How it works](#how-it-works) · [Quick start](#quick-start) · [Deploy](#deploy) · [Input](#input) · [Output](#output) · [Use the data](#use-the-data) · [Cost](#cost) · [Limits](#limits) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
 ## How it works
 
@@ -90,7 +90,7 @@ apify push
 
 1. Open the Actor in [Apify Console](https://console.apify.com/actors) and press **Start** once. Apify requires one manual run before scheduling.
 2. Set `datasetName`, for example `polymarket-questions`, to collect all runs in one place.
-3. Create a [schedule](https://console.apify.com/schedules) with the cron expression `*/5 * * * *`, add the Actor with the same input, and enable it.
+3. Create a [schedule](https://console.apify.com/schedules) with the cron expression `*/15 * * * *`, add the Actor with the same input, and enable it.
 4. Set up an alert for failed runs in the Actor's **Monitoring** tab.
 
 ## Input
@@ -100,7 +100,7 @@ All fields are optional.
 | Field | Default | Meaning |
 |---|---|---|
 | `firstRunLookbackMinutes` | `10` | How far back the very first run looks, up to 1440. `0` starts from now |
-| `datasetName` | none | Also append every question to this named dataset |
+| `datasetName` | none | Save to this named dataset **instead of** the run's own dataset, so that all runs end up in one place |
 | `cursorName` | `main` | Name of the saved progress. Use a different one for every schedule |
 | `rpcUrl` | free dRPC node | Your own Polygon RPC endpoint. Stored encrypted, because it can contain a key |
 | `blocksPerRequest` | `100` | Blocks per request. The free node allows 100 |
@@ -157,7 +157,7 @@ Every run also saves a summary (block range, number of questions, warnings) unde
 
 Replace `USERNAME` with your Apify username.
 
-**Questions from the last successful run:**
+**Questions from the last successful run** (only if `datasetName` is not set):
 
 ```bash
 curl -H "Authorization: Bearer $APIFY_TOKEN" \
@@ -176,6 +176,18 @@ const { items } = await client
 
 const questions = [...new Map(items.map((q) => [q.id, q])).values()];
 ```
+
+## Cost
+
+Measured on Apify in December 2026 with 512 MB of memory:
+
+| What | Price |
+|---|---|
+| Compute, one run of 5 to 7 seconds | about $0.00015 to $0.0002 |
+| Saving 1,000 questions | $0.005 |
+| One write of progress or run summary | $0.00005 |
+
+With roughly 15,000 questions a day, a run every 15 minutes costs about $3 a month and a run every 5 minutes about $5, plus storage of the named dataset. Busy months can have twice as many questions.
 
 ## Limits
 

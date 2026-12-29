@@ -7,6 +7,10 @@ const POLYGON = 137;
 // so stay about 30 seconds behind the finalized block.
 const SAFETY_BLOCKS = 20;
 
+// Every storage write costs money on Apify, so save once per several requests. Regular runs save only once.
+const REQUESTS_PER_SAVE = 10;
+const QUESTIONS_PER_SAVE = 1000;
+
 /** Finds the first block to read on a first run, using the real block time instead of a guess. */
 async function firstBlock(rpc, head, lookbackMinutes) {
     if (lookbackMinutes === 0) return head.number + 1;
@@ -16,8 +20,8 @@ async function firstBlock(rpc, head, lookbackMinutes) {
 }
 
 /**
- * Reads every finalized block after the saved cursor. Each chunk is saved before the cursor moves, so a crash
- * can repeat a chunk (same `id`s) but can never skip one.
+ * Reads every finalized block after the saved cursor. Questions are saved before the cursor moves, so a crash
+ * can repeat some questions (same `id`s) but can never skip one.
  */
 export async function syncQuestions({ rpc, loadCursor, saveCursor, saveQuestions, lookbackMinutes = 10, blocksPerRequest = 100, log = console }) {
     const chainId = await rpc.chainId();
@@ -31,6 +35,8 @@ export async function syncQuestions({ rpc, loadCursor, saveCursor, saveQuestions
     if (cursor == null && from > head.number) await saveCursor(head.number);
 
     let step = blocksPerRequest;
+    let pending = [];
+    let requests = 0;
     while (from <= head.number) {
         const to = Math.min(from + step - 1, head.number);
         let logs;
@@ -43,19 +49,24 @@ export async function syncQuestions({ rpc, loadCursor, saveCursor, saveQuestions
             continue;
         }
 
-        const questions = [];
         for (const entry of logs) {
             if (entry.removed) continue;
             const { question, unknownRequester } = decodeLog(entry);
-            if (question) questions.push(question);
+            if (question) pending.push(question);
             if (unknownRequester) stats.unknownRequesters[unknownRequester] = (stats.unknownRequesters[unknownRequester] ?? 0) + 1;
         }
-        if (questions.length > 0) await saveQuestions(questions);
-        await saveCursor(to);
-
-        stats.questions += questions.length;
-        stats.unparsed += questions.filter((q) => !q.parsed).length;
         from = to + 1;
+        requests += 1;
+
+        const finished = from > head.number;
+        if (!finished && requests < REQUESTS_PER_SAVE && pending.length < QUESTIONS_PER_SAVE) continue;
+
+        if (pending.length > 0) await saveQuestions(pending);
+        await saveCursor(to);
+        stats.questions += pending.length;
+        stats.unparsed += pending.filter((q) => !q.parsed).length;
+        pending = [];
+        requests = 0;
     }
     return stats;
 }

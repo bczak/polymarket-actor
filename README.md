@@ -7,6 +7,16 @@ An [Apify Actor](https://docs.apify.com/actors) that collects **new Polymarket q
 - **Continues where it stopped.** Each run starts at the block after the previous run.
 - **Does not skip questions.** Data is saved before progress moves forward, so a crash can repeat a question but not lose one.
 
+## Three Actors in this repository
+
+| Actor | What it saves | Folder |
+|---|---|---|
+| **Polymarket New Questions** (this page) | Every new question with its rules | [root](.) |
+| [Polymarket Rule Clarifications](https://github.com/bczak/polymarket-actor/tree/main/actors/clarifications) | Official clarifications posted later | `actors/clarifications` |
+| [Polymarket Question Status](https://github.com/bczak/polymarket-actor/tree/main/actors/status) | Proposed, disputed, and settled answers | `actors/status` |
+
+All three save `ancillaryHash`, so their rows can be [joined](#join-the-three-datasets).
+
 ## Contents
 
 [How it works](#how-it-works) · [Quick start](#quick-start) · [Deploy](#deploy) · [Input](#input) · [Output](#output) · [Use the data](#use-the-data) · [Cost](#cost) · [Limits](#limits) · [Troubleshooting](#troubleshooting) · [Development](#development)
@@ -75,21 +85,21 @@ To change the input locally, create `storage/key_value_stores/default/INPUT.json
 ```bash
 npm install -g apify-cli
 apify login
-apify push
+npm run deploy -- questions clarifications status
 ```
 
-`apify push` uploads the code, builds the Docker image on Apify, and creates the Actor in your account. Run it again after every change.
+Name one, two, or all three Actors. The script collects the files of each Actor and runs `apify push`, which builds the Docker image on Apify and creates or updates the Actor in your account.
 
 ### Option 2: with a button on GitHub
 
 1. Create a token in Apify Console under [Settings > API & Integrations](https://console.apify.com/settings/integrations).
 2. In this repository open **Settings > Secrets and variables > Actions** and add it as `APIFY_TOKEN`.
-3. Open **Actions > Deploy to Apify > Run workflow**. The tests run first, then the Actor is deployed.
+3. Open **Actions > Deploy to Apify > Run workflow** and choose an Actor. The tests run first, then it is deployed.
 
 ### After the first deploy
 
-1. Open the Actor in [Apify Console](https://console.apify.com/actors) and press **Start** once. Apify requires one manual run before scheduling.
-2. Set `datasetName`, for example `polymarket-questions`, to collect all runs in one place.
+1. Open each Actor in [Apify Console](https://console.apify.com/actors) and press **Start** once. Apify requires one manual run before scheduling.
+2. Set `datasetName` to collect all runs in one place: `polymarket-questions`, `polymarket-clarifications`, and `polymarket-status`. For Question Status, also choose the questions dataset.
 3. Create a [schedule](https://console.apify.com/schedules) with the cron expression `*/15 * * * *`, add the Actor with the same input, and enable it.
 4. Set up an alert for failed runs in the Actor's **Monitoring** tab.
 
@@ -114,6 +124,7 @@ One dataset item per question. Long texts are shortened here:
   "id": "0x0155219dad576d3d3fbbbd5fc8c5de6f9d000000000000000000000000000000:1798510132",
   "format": "v2",
   "questionId": "0x0155219dad576d3d3fbbbd5fc8c5de6f9d000000000000000000000000000000",
+  "ancillaryHash": "0x…",
   "marketId": "8105196",
   "title": "Derrick Jones Jr.: Rebounds O/U 4.5",
   "description": "In the upcoming NBA game between Timberwolves and Nuggets, …",
@@ -142,6 +153,7 @@ One dataset item per question. Long texts are shortened here:
 |---|---|
 | `id` | `questionId:requestTimestamp`. Use it to remove duplicates |
 | `format` | `v2` (JSON) or `legacy` (plain text) |
+| `ancillaryHash` | Key to join a question with its clarifications and statuses |
 | `marketId` | Integration ID from the question text, or `null` |
 | `outcomes` | The price the oracle reports for each answer, and the name of the answer |
 | `parsed` | `false` if the title, rules, or outcomes could not be read. `ancillaryText` still has everything |
@@ -151,7 +163,7 @@ One dataset item per question. Long texts are shortened here:
 | `ancillaryText` | The exact text stored by the oracle. Together with `requester` and `requestTimestamp` it identifies the request |
 | `ancillaryHex` | The raw bytes, only if they are not valid UTF-8 text |
 
-Every run also saves a summary (block range, number of questions, warnings) under the key `OUTPUT` in its key-value store.
+Every run also saves a summary (block range, number of items, notes) under the key `OUTPUT` in its key-value store.
 
 ## Use the data
 
@@ -177,6 +189,24 @@ const { items } = await client
 const questions = [...new Map(items.map((q) => [q.id, q])).values()];
 ```
 
+### Join the three datasets
+
+```js
+const read = async (name) => (await client.dataset(`USERNAME/${name}`).listItems({ desc: true, limit: 1000 })).items;
+const [questions, clarifications, statuses] = await Promise.all(
+    ['polymarket-questions', 'polymarket-clarifications', 'polymarket-status'].map(read),
+);
+
+const combined = questions.map((question) => ({
+    ...question,
+    // Newest first, so the first match is the current one.
+    clarification: clarifications.find((c) => c.ancillaryHash === question.ancillaryHash)?.text ?? null,
+    status: statuses.find((s) => s.ancillaryHash === question.ancillaryHash) ?? null,
+}));
+```
+
+Questions saved before version 0.1.3 have no `ancillaryHash`. For those, calculate the keccak256 hash of `ancillaryText`.
+
 ## Cost
 
 Measured on Apify in December 2026 with 512 MB of memory:
@@ -187,12 +217,20 @@ Measured on Apify in December 2026 with 512 MB of memory:
 | Saving 1,000 questions | $0.005 |
 | One write of progress or run summary | $0.00005 |
 
-With roughly 15,000 questions a day, a run every 15 minutes costs about $3 a month and a run every 5 minutes about $5, plus storage of the named dataset. Busy months can have twice as many questions.
+Estimates per month, without storage of the named datasets:
+
+| Actor | Rows a day | Every 15 minutes |
+|---|---|---|
+| New Questions | about 15,000 | about $3 |
+| Question Status, all statuses | about 23,000 to 28,000 | about $4.50 to $5 |
+| Rule Clarifications | about 65 | about $1, or $0.25 if it runs hourly |
+
+Busy months can have twice as many questions.
 
 ## Limits
 
-- **New questions only.** No history, status, proposals, disputes, or results.
-- **No later rule clarifications.** Polymarket can add clarifications that change the outcome. Do not propose or bet on a market from this data alone.
+- **New questions only.** Statuses and results come from the Question Status Actor.
+- **The rules can change later.** Polymarket can add clarifications that decide the outcome. Check the Rule Clarifications Actor before you propose or bet.
 - **No end date, tags, or market link.** The end date is often mentioned in `description`.
 - **UMA markets only.** Markets that do not use the UMA oracle are not in this feed.
 - **Polymarket only.** Other platforms run copies of these contracts and emit the same events. They are left out on purpose.
@@ -213,17 +251,24 @@ With roughly 15,000 questions a day, a run every 15 minutes costs about $3 a mon
 ## Development
 
 ```text
-.actor/                 Apify settings: Actor, input form, dataset view, Dockerfile
-.github/workflows/      CI (tests, schemas, Docker build) and manual deploy
-src/main.js             Connects the Actor input and storages to the sync
-src/sync.js             Reads blocks in chunks and saves progress
-src/rpc.js              Polygon RPC client with retries
-src/decode.js           Contract addresses, events, and both text formats
-test/                   Tests on real captured events. They need no network
+.actor/                      Apify settings of New Questions
+actors/clarifications/       Apify settings and README of Rule Clarifications
+actors/status/               Apify settings and README of Question Status
+scripts/                     Collects the files of one Actor and deploys it
+src/main*.js                 Start file of each Actor
+src/run.js                   Shared: input, storages, saved progress
+src/sync.js                  Shared: reads blocks in chunks, saves items, then progress
+src/rpc.js                   Shared: Polygon RPC client with retries
+src/decode.js                Contract addresses and question formats
+src/clarifications.js        Clarification events and the check of who posted them
+src/statuses.js              Proposal, dispute, and result events
+src/contracts.js             Reads the original question from the contracts
+test/                        Tests on real captured events. They need no network
 ```
 
 ```bash
 npm test                                          # tests
-npx apify-cli@1.15.0 validate-schema              # Apify schemas
-docker build -f .actor/Dockerfile -t polymarket-questions .
+npm run start:clarifications                      # run the other two locally
+npm run start:status
+scripts/stage.sh status /tmp/status-actor         # see exactly what is deployed
 ```

@@ -1,0 +1,18 @@
+{
+  "name": "polymarket-questions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Collects new Polymarket questions from UMA oracle events on Polygon.",
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "apify": "^4.0.0",
+    "viem": "^2.58.15"
+  }
+}

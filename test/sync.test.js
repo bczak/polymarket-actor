@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { createRpc, RangeError } from '../src/rpc.js';
+import { syncQuestions } from '../src/sync.js';
+
+const sample = JSON.parse(readFileSync(new URL('./fixtures/logs.json', import.meta.url))).find((l) => l.topics[0].startsWith('0x839c'));
+
+function setup({ finalized = 10_020, cursor = null, maxRange = Infinity, at = [], chainId = 137 } = {}) {
+    const state = { cursor, saved: [], ranges: [], failSave: false };
+    const options = {
+        log: {},
+        rpc: {
+            chainId: async () => chainId,
+            block: async (tag) => { const number = tag === 'finalized' ? finalized : tag; return { number, timestamp: number * 1.5 }; },
+            logs: async (_filter, from, to) => {
+                if (to - from + 1 > maxRange) throw new RangeError('range');
+                state.ranges.push([from, to]);
+                return at.filter((b) => b >= from && b <= to).map((b) => ({ ...sample, blockNumber: `0x${b.toString(16)}` }));
+            },
+        },
+        loadCursor: async () => state.cursor,
+        saveCursor: async (b) => { state.cursor = b; },
+        saveQuestions: async (q) => { if (state.failSave) throw new Error('storage down'); state.saved.push(...q.map((x) => x.blockNumber)); },
+    };
+    return { state, run: (extra) => syncQuestions({ ...options, ...extra }) };
+}
+
+const assertCovers = (ranges, from, to) => {
+    assert.equal(ranges[0][0], from);
+    assert.equal(ranges.at(-1)[1], to);
+    ranges.slice(1).forEach((r, i) => assert.equal(r[0], ranges[i][1] + 1));
+};
+
+test('first run uses the lookback and stays behind the finalized block', async () => {
+    const { state, run } = setup();
+    await run({ lookbackMinutes: 10 });
+    assertCovers(state.ranges, 9600, 10_000);
+    assert.equal(state.cursor, 10_000);
+});
+
+test('lookback 0 starts from now and the next run misses nothing', async () => {
+    const first = setup();
+    await first.run({ lookbackMinutes: 0 });
+    assert.deepEqual([first.state.ranges.length, first.state.cursor], [0, 10_000]);
+    const next = setup({ finalized: 10_070, cursor: 10_000, at: [10_000, 10_001, 10_050, 10_051] });
+    await next.run();
+    assert.deepEqual(next.state.saved, [10_001, 10_050]);
+});
+
+test('a failed save does not move the cursor, and the retry gets the question', async () => {
+    const { state, run } = setup({ cursor: 9700, at: [9850] });
+    state.failSave = true;
+    await assert.rejects(run(), /storage down/);
+    assert.equal(state.cursor, 9800);
+    state.failSave = false;
+    await run();
+    assert.deepEqual(state.saved, [9850]);
+});
+
+test('a smaller block limit on the node shrinks the range without gaps', async () => {
+    const { state, run } = setup({ cursor: 9000, maxRange: 30, at: [9001, 9500, 10_000] });
+    await run();
+    assertCovers(state.ranges, 9001, 10_000);
+    assert.deepEqual(state.saved, [9001, 9500, 10_000]);
+});
+
+test('nothing new is a normal run, and a wrong chain is an error', async () => {
+    const { state, run } = setup({ cursor: 10_000 });
+    assert.equal((await run()).questions, 0);
+    assert.equal(state.cursor, 10_000);
+    await assert.rejects(setup({ chainId: 1 }).run(), /expected Polygon/);
+});
+
+const reply = (status, body) => new Response(JSON.stringify(body), { status });
+const client = (replies) => {
+    const calls = { n: 0 };
+    const rpc = createRpc({ url: 'https://node.example/SECRET', baseDelayMs: 1, attempts: 3, fetchImpl: async () => { const r = replies[Math.min(calls.n++, replies.length - 1)]; if (r instanceof Error) throw r; return r.clone(); } });
+    return { calls, rpc };
+};
+
+test('rpc retries temporary failures only', async () => {
+    const ok = client([reply(429, {}), new TypeError('fetch failed'), reply(200, { result: '0x89' })]);
+    assert.equal(await ok.rpc.chainId(), 137);
+    const denied = client([reply(403, { error: { message: 'API key disabled' } })]);
+    await assert.rejects(denied.rpc.chainId(), /API key disabled/);
+    assert.equal(denied.calls.n, 1);
+});
+
+test('rpc recognises real range errors and never leaks the URL', async () => {
+    for (const message of ['ranges over 100 blocks are not supported on free plan', 'exceed maximum block range: 10', 'eth_getLogs is limited to 0 - 50 blocks range']) {
+        const c = client([reply(400, { error: { message } })]);
+        await assert.rejects(c.rpc.logs({}, 1, 2), RangeError);
+        assert.equal(c.calls.n, 1);
+    }
+    const down = client([new TypeError('failed https://node.example/SECRET')]);
+    await assert.rejects(down.rpc.chainId(), (e) => !String(e.message).includes('SECRET'));
+    assert.equal(down.calls.n, 3);
+});

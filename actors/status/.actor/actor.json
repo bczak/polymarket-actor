@@ -1,0 +1,17 @@
+{
+  "actorSpecification": 1,
+  "name": "polymarket-status",
+  "title": "Polymarket Question Status",
+  "description": "Follows Polymarket questions: proposed, disputed, and finally settled answers.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "minMemoryMbytes": 256,
+  "maxMemoryMbytes": 1024,
+  "defaultMemoryMbytes": 512,
+  "input": "./input_schema.json",
+  "dockerfile": "./Dockerfile",
+  "readme": "../README.md",
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  }
+}

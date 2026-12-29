@@ -23,15 +23,25 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm test
-      - name: Validate Apify schemas
-        run: npx --yes apify-cli@1.15.0 validate-schema
 
-  docker:
+  actor:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      matrix:
+        name: [questions, clarifications, status]
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Collect the files that are deployed
+        run: scripts/stage.sh ${{ matrix.name }} "$RUNNER_TEMP/actor"
+      - name: Validate Apify schemas
+        working-directory: ${{ runner.temp }}/actor
+        run: npx --yes apify-cli@1.15.0 validate-schema
       - name: Build the image Apify will run
-        run: docker build -f .actor/Dockerfile -t polymarket-questions .
+        working-directory: ${{ runner.temp }}/actor
+        run: docker build -f .actor/Dockerfile -t actor .
       - name: Check that the code loads inside the image
-        run: docker run --rm polymarket-questions node --input-type=module -e "await import('./src/sync.js'); await import('apify'); console.log('ok')"
+        run: docker run --rm actor node --input-type=module -e "for (const f of ['run', 'decode', 'clarifications', 'statuses', 'contracts']) await import('./src/' + f + '.js'); console.log('ok')"

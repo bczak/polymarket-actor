@@ -1,0 +1,48 @@
+{
+  "actorSpecification": 1,
+  "fields": {},
+  "views": {
+    "overview": {
+      "title": "Status changes",
+      "transformation": {
+        "fields": [
+          "at",
+          "status",
+          "title",
+          "outcome",
+          "disputableUntil",
+          "marketId"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "at": {
+            "label": "At",
+            "format": "date"
+          },
+          "status": {
+            "label": "Status",
+            "format": "text"
+          },
+          "title": {
+            "label": "Question",
+            "format": "text"
+          },
+          "outcome": {
+            "label": "Answer",
+            "format": "text"
+          },
+          "disputableUntil": {
+            "label": "Can be disputed until",
+            "format": "date"
+          },
+          "marketId": {
+            "label": "Integration ID",
+            "format": "text"
+          }
+        }
+      }
+    }
+  }
+}

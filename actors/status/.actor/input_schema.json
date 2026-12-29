@@ -1,0 +1,80 @@
+{
+  "title": "Polymarket Question Status",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "questionsDataset": {
+      "title": "Questions dataset",
+      "type": "string",
+      "description": "Dataset filled by the Polymarket New Questions Actor. Only its questions are followed, starting from the first one. Leave empty to follow all questions.",
+      "editor": "resourcePicker",
+      "resourceType": "dataset",
+      "resourcePermissions": [
+        "READ"
+      ]
+    },
+    "statuses": {
+      "title": "Statuses to save",
+      "type": "array",
+      "description": "Every saved row costs money, so leave out what you do not need.",
+      "editor": "select",
+      "items": {
+        "type": "string",
+        "enum": [
+          "proposed",
+          "disputed",
+          "settled"
+        ],
+        "enumTitles": [
+          "Proposed",
+          "Disputed",
+          "Settled (final)"
+        ]
+      },
+      "uniqueItems": true,
+      "default": [
+        "proposed",
+        "disputed",
+        "settled"
+      ]
+    },
+    "firstRunLookbackMinutes": {
+      "title": "First run lookback (minutes)",
+      "type": "integer",
+      "description": "Used only if no questions dataset is set: how far back the very first run looks. Later runs continue from the last processed block.",
+      "default": 10,
+      "minimum": 0,
+      "maximum": 1440
+    },
+    "datasetName": {
+      "title": "Shared dataset name",
+      "type": "string",
+      "description": "Optional. Save results to this named dataset instead of the run's own dataset, so that all runs end up in one place.",
+      "editor": "textfield",
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+    },
+    "cursorName": {
+      "title": "Cursor name",
+      "type": "string",
+      "description": "Progress is saved under this name. Use a different name for every independent schedule.",
+      "editor": "textfield",
+      "default": "main",
+      "pattern": "^[a-zA-Z0-9-]{1,50}$"
+    },
+    "rpcUrl": {
+      "title": "Polygon RPC URL",
+      "type": "string",
+      "description": "Optional. Your own Polygon RPC endpoint. Defaults to the free public dRPC node.",
+      "editor": "textfield",
+      "isSecret": true
+    },
+    "blocksPerRequest": {
+      "title": "Blocks per request",
+      "type": "integer",
+      "description": "Block range of one eth_getLogs call. The free dRPC node allows at most 100.",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 10000
+    }
+  }
+}

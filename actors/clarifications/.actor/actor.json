@@ -1,0 +1,17 @@
+{
+  "actorSpecification": 1,
+  "name": "polymarket-clarifications",
+  "title": "Polymarket Rule Clarifications",
+  "description": "Collects official rule clarifications of Polymarket questions from Polygon.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "minMemoryMbytes": 256,
+  "maxMemoryMbytes": 1024,
+  "defaultMemoryMbytes": 512,
+  "input": "./input_schema.json",
+  "dockerfile": "./Dockerfile",
+  "readme": "../README.md",
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  }
+}

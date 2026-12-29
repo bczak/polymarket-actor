@@ -1,0 +1,43 @@
+{
+  "actorSpecification": 1,
+  "fields": {},
+  "views": {
+    "overview": {
+      "title": "Clarifications",
+      "transformation": {
+        "fields": [
+          "at",
+          "title",
+          "text",
+          "format",
+          "marketId"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "at": {
+            "label": "Posted at",
+            "format": "date"
+          },
+          "title": {
+            "label": "Question",
+            "format": "text"
+          },
+          "text": {
+            "label": "Clarification",
+            "format": "text"
+          },
+          "format": {
+            "label": "Format",
+            "format": "text"
+          },
+          "marketId": {
+            "label": "Integration ID",
+            "format": "text"
+          }
+        }
+      }
+    }
+  }
+}

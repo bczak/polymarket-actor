@@ -4,6 +4,11 @@ name: Deploy to Apify
 # Needs the repository secret APIFY_TOKEN.
 on:
   workflow_dispatch:
+    inputs:
+      actor:
+        description: Actor to deploy
+        type: choice
+        options: [questions, clarifications, status]
 
 permissions:
   contents: read
@@ -23,6 +28,12 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm test
-      - uses: apify/push-actor-action@v1
-        with:
-          token: ${{ secrets.APIFY_TOKEN }}
+      - run: npm install --global apify-cli@1.15.0
+      - name: Log in to Apify
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: apify login --token "$APIFY_TOKEN"
+      - name: Deploy
+        env:
+          ACTOR: ${{ inputs.actor }}
+        run: npm run deploy -- "$ACTOR"

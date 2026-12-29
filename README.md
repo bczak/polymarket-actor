@@ -13,17 +13,31 @@ An [Apify Actor](https://docs.apify.com/actors) that collects **new Polymarket q
 
 ## How it works
 
-```text
-Polymarket creates a market
-        |
-        v
-Contract on Polygon emits "question created"   (full text is inside the event)
-        |
-        v
-Actor run:  read saved block -> fetch new events -> decode -> save questions -> save block
-        |
-        v
-Apify dataset  ->  your bot, API, CSV, or webhook
+```mermaid
+flowchart LR
+    PM(["Polymarket<br/>creates a market"]) --> EV["<b>Polygon contract</b><br/>event with the<br/>full question text"]
+    EV --> RUN
+
+    subgraph RUN ["Actor run"]
+        direction TB
+        F["1. Fetch new events"] --> D["2. Decode both formats"]
+        D --> S["3. Save questions"]
+        S --> B["4. Save last block"]
+    end
+
+    RUN --> DS[("Questions<br/>dataset")]
+    DS --> OUT(["Your bot, API,<br/>CSV, or webhook"])
+    RUN <-. "where to continue" .-> CUR[("Last block<br/>key-value store")]
+
+    class EV chain
+    class F,D,S,B step
+    class DS,CUR store
+    class PM,OUT plain
+    classDef chain fill:#7c3aed,stroke:#5b21b6,color:#ffffff
+    classDef step fill:#2563eb,stroke:#1e40af,color:#ffffff
+    classDef store fill:#047857,stroke:#065f46,color:#ffffff
+    classDef plain fill:#475569,stroke:#334155,color:#ffffff
+    style RUN fill:transparent,stroke:#2563eb,stroke-width:2px
 ```
 
 | Contract on Polygon | Address | Event used |

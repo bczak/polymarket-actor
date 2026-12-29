@@ -1,0 +1,15 @@
+{
+  "actorSpecification": 1,
+  "name": "polymarket-questions",
+  "title": "Polymarket New Questions",
+  "description": "Collects new Polymarket questions from UMA oracle events on Polygon.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "minMemoryMbytes": 256,
+  "maxMemoryMbytes": 1024,
+  "defaultMemoryMbytes": 512,
+  "input": "./input_schema.json",
+  "dockerfile": "./Dockerfile",
+  "readme": "../README.md",
+  "storages": { "dataset": "./dataset_schema.json" }
+}

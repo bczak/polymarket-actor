@@ -1,0 +1,21 @@
+{
+  "actorSpecification": 1,
+  "fields": {},
+  "views": {
+    "overview": {
+      "title": "New questions",
+      "transformation": { "fields": ["askedAt", "title", "outcomes", "format", "marketId", "id"] },
+      "display": {
+        "component": "table",
+        "properties": {
+          "askedAt": { "label": "Asked at", "format": "date" },
+          "title": { "label": "Question", "format": "text" },
+          "outcomes": { "label": "Outcomes", "format": "array" },
+          "format": { "label": "Format", "format": "text" },
+          "marketId": { "label": "Integration ID", "format": "text" },
+          "id": { "label": "ID", "format": "text" }
+        }
+      }
+    }
+  }
+}

@@ -3,13 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Collects new Polymarket questions from UMA oracle events on Polygon.",
+  "description": "Three Apify Actors that read Polymarket questions, rule clarifications, and results from Polygon.",
   "engines": {
     "node": ">=22.15.0"
   },
   "scripts": {
     "start": "node src/main.js",
-    "test": "node --test"
+    "start:clarifications": "node src/main-clarifications.js",
+    "start:status": "node src/main-status.js",
+    "test": "node --test",
+    "deploy": "bash scripts/deploy.sh"
   },
   "dependencies": {
     "apify": "^4.0.0",

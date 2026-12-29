@@ -1,10 +1,10 @@
-import { decodeEventLog, encodeEventTopics, hexToString, parseAbi, stringToHex } from 'viem';
+import { decodeEventLog, encodeEventTopics, hexToString, keccak256, parseAbi, stringToHex } from 'viem';
 
 export const ORACLE = '0x2c0367a9db231ddebd88a94b4f6461a6e47c58b1';
 export const LEGACY_ADAPTER = '0x69c47de9d4d3dad79590d61b9e05918e03775f24';
 export const V2_REPORTER = '0x53703dd6129d723066b6362510e5ae2fecd48218';
 
-const KNOWN_REQUESTERS = new Set([LEGACY_ADAPTER, V2_REPORTER]);
+export const KNOWN_REQUESTERS = new Set([LEGACY_ADAPTER, V2_REPORTER]);
 
 // The two *Initialized events fire only when a question is first asked. RequestPrice also fires when a
 // question is asked again after a dispute, so it is used only to notice requesters we don't know.
@@ -14,11 +14,13 @@ const abi = parseAbi([
     'event RequestInitialized(bytes32 indexed requestId, uint256 indexed requestTimestamp, address indexed oracleInitializer, bytes32 priceIdentifier, bytes requestRules, address rewardCurrency, uint256 reward, uint256 proposalBond, uint64 liveness, uint256 manualRerequestsRemaining)',
 ]);
 
-/** Filter for eth_getLogs: the three contracts above and only the events we decode. */
-export const LOG_FILTER = {
+/** Filter for eth_getLogs: the three contracts above and only the events in `events`. */
+export const logFilter = (events) => ({
     address: [ORACLE, LEGACY_ADAPTER, V2_REPORTER],
-    topics: [abi.map((event) => encodeEventTopics({ abi: [event], eventName: event.name })[0])],
-};
+    topics: [events.map((event) => encodeEventTopics({ abi: [event], eventName: event.name })[0])],
+});
+
+export const QUESTION_FILTER = logFilter(abi);
 
 /**
  * Reads the old plain-text format:
@@ -84,6 +86,8 @@ export function decodeLog(log) {
             id: `${questionId}:${args.requestTimestamp}`,
             format: isV2 ? 'v2' : 'legacy',
             questionId,
+            // Same value in the output of the clarifications and status Actors. Use it to join them.
+            ancillaryHash: keccak256(raw),
             marketId: parsed.marketId,
             title: parsed.title,
             description: parsed.description,
@@ -104,4 +108,16 @@ export function decodeLog(log) {
             logIndex: Number(log.logIndex),
         },
     };
+}
+
+/** Decoder for syncEvents: all new questions, plus a count of requests from contracts we don't know. */
+export function decodeQuestions(logs) {
+    const items = [];
+    const notes = {};
+    for (const log of logs) {
+        const { question, unknownRequester } = decodeLog(log);
+        if (question) items.push(question);
+        if (unknownRequester) notes[`unknown contract ${unknownRequester}`] = (notes[`unknown contract ${unknownRequester}`] ?? 0) + 1;
+    }
+    return { items, notes };
 }

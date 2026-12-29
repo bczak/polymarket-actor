@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { decodeLog, parseLegacyText, parseV2Text } from '../src/decode.js';
+import { decodeLog, decodeQuestions, parseLegacyText, parseV2Text } from '../src/decode.js';
 
 const logs = JSON.parse(readFileSync(new URL('./fixtures/logs.json', import.meta.url)));
 const questions = logs.map((l) => decodeLog(l).question).filter(Boolean);
@@ -23,6 +23,7 @@ test('the oracle request of a known contract is not a second question', () => {
     assert.deepEqual(decodeLog(request), {});
     const other = { ...request, topics: [request.topics[0], `0x${'0'.repeat(24)}${'ab'.repeat(20)}`] };
     assert.deepEqual(decodeLog(other), { unknownRequester: `0x${'ab'.repeat(20)}` });
+    assert.deepEqual(decodeQuestions([other, other]), { items: [], notes: { [`unknown contract 0x${'ab'.repeat(20)}`]: 2 } });
 });
 
 test('a question event from an unexpected contract is ignored', () => {

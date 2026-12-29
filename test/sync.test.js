@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { decodeQuestions, QUESTION_FILTER } from '../src/decode.js';
 import { createRpc, RangeError } from '../src/rpc.js';
-import { syncQuestions } from '../src/sync.js';
+import { syncEvents } from '../src/sync.js';
 
 const sample = JSON.parse(readFileSync(new URL('./fixtures/logs.json', import.meta.url))).find((l) => l.topics[0].startsWith('0x839c'));
 
@@ -11,6 +12,8 @@ function setup({ finalized = 10_020, cursor = null, maxRange = Infinity, at = []
     const state = { cursor, saved: [], ranges: [], saves: 0, cursorSaves: 0, failOnSave: null };
     const options = {
         log: {},
+        filter: QUESTION_FILTER,
+        decode: decodeQuestions,
         rpc: {
             chainId: async () => chainId,
             block: async (tag) => { const number = tag === 'finalized' ? finalized : tag; return { number, timestamp: number * 1.5 }; },
@@ -22,9 +25,9 @@ function setup({ finalized = 10_020, cursor = null, maxRange = Infinity, at = []
         },
         loadCursor: async () => state.cursor,
         saveCursor: async (b) => { state.cursorSaves++; state.cursor = b; },
-        saveQuestions: async (q) => { if (++state.saves === state.failOnSave) throw new Error('storage down'); state.saved.push(...q.map((x) => x.blockNumber)); },
+        saveItems: async (q) => { if (++state.saves === state.failOnSave) throw new Error('storage down'); state.saved.push(...q.map((x) => x.blockNumber)); },
     };
-    return { state, run: (extra) => syncQuestions({ ...options, ...extra }) };
+    return { state, run: (extra) => syncEvents({ ...options, ...extra }) };
 }
 
 const assertCovers = (ranges, from, to) => {
@@ -49,18 +52,27 @@ test('lookback 0 starts from now and the next run misses nothing', async () => {
     assert.deepEqual(next.state.saved, [10_001, 10_050]);
 });
 
+test('a first run can start at a known block, later runs ignore it', async () => {
+    const { state, run } = setup();
+    await run({ startBlock: 9000 });
+    assertCovers(state.ranges, 9000, 10_000);
+    state.ranges.length = 0;
+    await run({ startBlock: 9000 });
+    assert.equal(state.ranges.length, 0);
+});
+
 test('a failed save does not move the cursor, and the retry gets the question', async () => {
     const { state, run } = setup({ cursor: 8000, at: [8500, 9500] });
     state.failOnSave = 2;
     await assert.rejects(run(), /storage down/);
     assert.deepEqual([state.cursor, state.saved], [9000, [8500]]);
-    assert.equal((await run()).questions, 1);
+    assert.equal((await run()).items, 1);
     assert.deepEqual([state.cursor, state.saved], [10_000, [8500, 9500]]);
 });
 
 test('a 15-minute run writes to each storage once', async () => {
     const { state, run } = setup({ cursor: 9400, at: [9401, 9650, 9999] });
-    assert.equal((await run()).questions, 3);
+    assert.equal((await run()).items, 3);
     assert.equal(state.ranges.length, 6);
     assert.deepEqual([state.saves, state.cursorSaves], [1, 1]);
     assert.deepEqual(state.saved, [9401, 9650, 9999]);
@@ -75,7 +87,7 @@ test('a smaller block limit on the node shrinks the range without gaps', async (
 
 test('nothing new is a normal run, and a wrong chain is an error', async () => {
     const { state, run } = setup({ cursor: 10_000 });
-    assert.equal((await run()).questions, 0);
+    assert.equal((await run()).items, 0);
     assert.equal(state.cursor, 10_000);
     await assert.rejects(setup({ chainId: 1 }).run(), /expected Polygon/);
 });
@@ -88,7 +100,7 @@ const client = (replies) => {
 };
 
 test('rpc retries temporary failures only', async () => {
-    const ok = client([reply(429, {}), new TypeError('fetch failed'), reply(200, { result: '0x89' })]);
+    const ok = client([reply(429, { error: { message: 'You reached Public endpoint rate limit, please upgrade to paid plan', code: 15 } }), new TypeError('fetch failed'), reply(200, { result: '0x89' })]);
     assert.equal(await ok.rpc.chainId(), 137);
     const denied = client([reply(403, { error: { message: 'API key disabled' } })]);
     await assert.rejects(denied.rpc.chainId(), /API key disabled/);

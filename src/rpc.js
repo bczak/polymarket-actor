@@ -10,7 +10,7 @@ const RANGE_MESSAGE = /block range|ranges? over|range is too|too many (?:results
 const RATE_MESSAGE = /rate|too many requests|timeout|temporar|try again|capacity/i;
 
 /** Minimal JSON-RPC client. Retries rate limits, server errors, and network failures with a growing delay. */
-export function createRpc({ url = DEFAULT_RPC_URL, fetchImpl = fetch, attempts = 5, baseDelayMs = 500, timeoutMs = 20_000 } = {}) {
+export function createRpc({ url = DEFAULT_RPC_URL, fetchImpl = fetch, attempts = 7, baseDelayMs = 500, timeoutMs = 20_000 } = {}) {
     let id = 0;
 
     async function once(method, params) {
@@ -55,6 +55,7 @@ export function createRpc({ url = DEFAULT_RPC_URL, fetchImpl = fetch, attempts =
             const { number, timestamp } = await call('eth_getBlockByNumber', [typeof tag === 'number' ? hex(tag) : tag, false]);
             return { number: Number(number), timestamp: Number(timestamp) };
         },
+        read: (to, data) => call('eth_call', [{ to, data }, 'latest']),
         logs: (filter, from, to) => call('eth_getLogs', [{ ...filter, fromBlock: hex(from), toBlock: hex(to) }]),
     };
 }

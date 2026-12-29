@@ -1,6 +1,74 @@
 {
   "actorSpecification": 1,
-  "fields": {},
+  "fields": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "Unique ID of the event. Use it to remove duplicates."
+      },
+      "at": {
+        "type": "string",
+        "description": "Time when the clarification was posted (ISO 8601).",
+        "nullable": true,
+        "example": "2026-12-29T03:27:19.000Z"
+      },
+      "blockNumber": {
+        "type": "integer",
+        "description": "Polygon block with the clarification."
+      },
+      "transactionHash": {
+        "type": "string",
+        "description": "Polygon transaction with the clarification."
+      },
+      "format": {
+        "type": "string",
+        "description": "Question format: legacy or v2.",
+        "example": "v2"
+      },
+      "questionId": {
+        "type": "string",
+        "description": "ID of the question in the Polymarket contract."
+      },
+      "ancillaryHash": {
+        "type": "string",
+        "description": "Hash of the original question text. Use it to join clarifications with question data."
+      },
+      "marketId": {
+        "type": "string",
+        "description": "Integration ID from the question text.",
+        "nullable": true
+      },
+      "title": {
+        "type": "string",
+        "description": "Question title.",
+        "nullable": true,
+        "example": "Cuba's Moa nickel mine resumes production by...?"
+      },
+      "text": {
+        "type": "string",
+        "description": "Text of the clarification.",
+        "example": "This market's title has been updated for clarity."
+      },
+      "rewritten": {
+        "type": "boolean",
+        "description": "True if the original rules were changed, not only extended."
+      },
+      "currentRules": {
+        "type": "string",
+        "description": "Complete rules after this update. Only for the v2 format.",
+        "nullable": true
+      },
+      "postedBy": {
+        "type": "string",
+        "description": "Address that posted the clarification."
+      },
+      "parsed": {
+        "type": "boolean",
+        "description": "False if the question title or the text could not be read."
+      }
+    }
+  },
   "views": {
     "overview": {
       "title": "Clarifications",

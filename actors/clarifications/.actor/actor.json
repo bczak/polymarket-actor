@@ -1,8 +1,8 @@
 {
   "actorSpecification": 1,
   "name": "polymarket-clarifications",
-  "title": "Polymarket Rule Clarifications",
-  "description": "Collects official rule clarifications of Polymarket questions from Polygon.",
+  "title": "Rule Clarifications for Polymarket",
+  "description": "Unofficial. Get official Polymarket rule clarifications within minutes, read directly from the Polygon blockchain. Only updates posted by the market creator, with the added text, the question, and the complete current rules.",
   "version": "0.1",
   "buildTag": "latest",
   "minMemoryMbytes": 256,
@@ -13,5 +13,6 @@
   "readme": "../README.md",
   "storages": {
     "dataset": "./dataset_schema.json"
-  }
+  },
+  "output": "./output_schema.json"
 }

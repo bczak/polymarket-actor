@@ -12,7 +12,7 @@ An [Apify Actor](https://docs.apify.com/actors) that collects **new Polymarket q
 | Actor | What it saves | Folder |
 |---|---|---|
 | **Polymarket New Questions** (this page) | Every new question with its rules | [root](.) |
-| [Polymarket Rule Clarifications](https://github.com/bczak/polymarket-actor/tree/main/actors/clarifications) | Official clarifications posted later | `actors/clarifications` |
+| [Rule Clarifications for Polymarket](https://github.com/bczak/polymarket-actor/tree/main/actors/clarifications) | Official clarifications posted later | `actors/clarifications` |
 | [Polymarket Question Status](https://github.com/bczak/polymarket-actor/tree/main/actors/status) | Proposed, disputed, and settled answers | `actors/status` |
 
 All three save `ancillaryHash`, so their rows can be [joined](#join-the-three-datasets).
@@ -110,7 +110,7 @@ All fields are optional.
 | Field | Default | Meaning |
 |---|---|---|
 | `firstRunLookbackMinutes` | `10` | How far back the very first run looks, up to 1440. `0` starts from now |
-| `datasetName` | none | Save to this named dataset **instead of** the run's own dataset, so that all runs end up in one place |
+| `datasetName` | none | Collect all runs in this named dataset, **instead of** the run's own dataset. If the Actor has a price, results are in both |
 | `cursorName` | `main` | Name of the saved progress. Use a different one for every schedule |
 | `rpcUrl` | free dRPC node | Your own Polygon RPC endpoint. Stored encrypted, because it can contain a key |
 | `blocksPerRequest` | `100` | Blocks per request. The free node allows 100 |

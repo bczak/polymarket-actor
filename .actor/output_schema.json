@@ -1,0 +1,11 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "New questions",
+  "properties": {
+    "results": {
+      "type": "string",
+      "title": "New questions",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    }
+  }
+}

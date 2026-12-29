@@ -85,6 +85,21 @@ test('a smaller block limit on the node shrinks the range without gaps', async (
     assert.deepEqual(state.saved, [9001, 9500, 10_000]);
 });
 
+test('a cost limit stops before the first block that does not fit, and the next run continues there', async () => {
+    const { state, run } = setup({ cursor: 9000, at: [9010, 9020, 9020, 9020, 9500, 9600] });
+    const first = await run({ capacity: () => 3 });
+    assert.deepEqual([first.items, first.limitReached, state.cursor, state.saved], [1, true, 9019, [9010]]);
+    const second = await run({ capacity: () => 5 });
+    assert.deepEqual([second.items, second.limitReached, state.cursor], [5, false, 10_000]);
+    assert.deepEqual(state.saved, [9010, 9020, 9020, 9020, 9500, 9600]);
+});
+
+test('an exhausted limit saves nothing and skips nothing', async () => {
+    const { state, run } = setup({ cursor: 9000, at: [9500] });
+    const stats = await run({ capacity: () => 0 });
+    assert.deepEqual([stats.items, stats.limitReached, state.cursor, state.saved], [0, true, 9499, []]);
+});
+
 test('nothing new is a normal run, and a wrong chain is an error', async () => {
     const { state, run } = setup({ cursor: 10_000 });
     assert.equal((await run()).items, 0);

@@ -1,0 +1,11 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Clarifications",
+  "properties": {
+    "results": {
+      "type": "string",
+      "title": "Clarifications",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    }
+  }
+}

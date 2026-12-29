@@ -9,12 +9,13 @@
       "description": "How far back the very first run looks. Later runs continue from the last processed block. Use 0 to start from now.",
       "default": 10,
       "minimum": 0,
-      "maximum": 1440
+      "maximum": 1440,
+      "prefill": 360
     },
     "datasetName": {
       "title": "Shared dataset name",
       "type": "string",
-      "description": "Optional. Save questions to this named dataset instead of the run's own dataset, so that all runs end up in one place.",
+      "description": "Optional. Collect the results of all runs in this named dataset. In a paid run they are also in the run's own dataset.",
       "editor": "textfield",
       "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
     },

@@ -24,8 +24,9 @@ async function blockBefore(rpc, head, minutes) {
  *
  * `decode(logs)` gets the events of whole blocks and returns `{ items, notes }`, where `notes` counts what was left out.
  * A first run starts at `startBlock`, or `lookbackMinutes` ago if there is none.
+ * `capacity()` says how many more items the user is willing to pay for.
  */
-export async function syncEvents({ rpc, filter, decode, loadCursor, saveCursor, saveItems, startBlock = null, lookbackMinutes = 10, blocksPerRequest = 100, log = console }) {
+export async function syncEvents({ rpc, filter, decode, loadCursor, saveCursor, saveItems, capacity = () => Infinity, startBlock = null, lookbackMinutes = 10, blocksPerRequest = 100, log = console }) {
     const chainId = await rpc.chainId();
     if (chainId !== POLYGON) throw new Error(`The RPC endpoint is for chain ${chainId}, expected Polygon (${POLYGON}).`);
 
@@ -33,7 +34,7 @@ export async function syncEvents({ rpc, filter, decode, loadCursor, saveCursor, 
     const head = await rpc.block(finalized.number - SAFETY_BLOCKS);
     const cursor = await loadCursor();
     let from = cursor == null ? startBlock ?? await blockBefore(rpc, head, lookbackMinutes) : cursor + 1;
-    const stats = { fromBlock: from, toBlock: head.number, items: 0, unparsed: 0, notes: {} };
+    const stats = { fromBlock: from, toBlock: head.number, items: 0, unparsed: 0, limitReached: false, notes: {} };
     if (cursor == null && from > head.number) await saveCursor(from - 1);
 
     let step = blocksPerRequest;
@@ -60,10 +61,21 @@ export async function syncEvents({ rpc, filter, decode, loadCursor, saveCursor, 
         const finished = from > head.number;
         if (!finished && requests < REQUESTS_PER_SAVE && pending.length < ITEMS_PER_SAVE) continue;
 
+        let savedUpTo = to;
+        const room = capacity();
+        if (pending.length > room) {
+            // Stop before the first block that does not fit completely. The next run starts with that block, so the
+            // user neither misses an item nor pays for one twice.
+            savedUpTo = pending[room].blockNumber - 1;
+            pending = pending.filter((item) => item.blockNumber <= savedUpTo);
+            stats.limitReached = true;
+        }
+
         if (pending.length > 0) await saveItems(pending);
-        await saveCursor(to);
+        await saveCursor(savedUpTo);
         stats.items += pending.length;
         stats.unparsed += pending.filter((item) => !item.parsed).length;
+        if (stats.limitReached) break;
         pending = [];
         requests = 0;
     }
